@@ -7,3 +7,5 @@
 ### 1. Сборка образа
 ```bash
 docker build -t days-to-new-year-server .
+### Запуск
+docker run -p 4200:3000 days-to-new-year-server
