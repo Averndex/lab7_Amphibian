@@ -1,98 +1,198 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Amphibian Store API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+REST API для магазина амфибий, реализованное на NestJS с использованием TypeORM и PostgreSQL.  
+Проект поддерживает полный CRUD, пагинацию, миграции и мягкое удаление записей (Soft Delete).
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Стек
+- NestJS
+- TypeScript
+- TypeORM
+- PostgreSQL
+- Docker / Docker Compose
 
-## Description
+## Сущность
+`AmphibianItem`
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+Поля:
+- `id` (UUID)
+- `name`
+- `species`
+- `price`
+- `description`
+- `createdAt`
+- `updatedAt`
+- `deletedAt`
 
-## Project setup
+## Запуск проекта
 
-```bash
-$ npm install
-```
+### 1. Создать `.env`
+На основе `.env.example` создать файл `.env`.
 
-## Compile and run the project
+Пример:
+```env
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=your_password
+DB_NAME=amphibians_db
+PORT=4201
 
-```bash
-# development
-$ npm run start
+2. Запуск через Docker Compose
 
-# watch mode
-$ npm run start:dev
+Bash
 
-# production mode
-$ npm run start:prod
-```
+docker compose up --build
 
-## Run tests
+Миграции
 
-```bash
-# unit tests
-$ npm run test
+Если база данных чистая, нужно применить миграции:
 
-# e2e tests
-$ npm run test:e2e
+Bash
 
-# test coverage
-$ npm run test:cov
-```
+npm run migration:run
 
-## Deployment
+Генерация новой миграции:
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+Bash
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+npm run migration:generate
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+Откат последней миграции:
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Bash
 
-## Resources
+npm run migration:revert
 
-Check out a few resources that may come in handy when working with NestJS:
+Запуск локально
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+Установка зависимостей:
 
-## Support
+Bash
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+npm install
 
-## Stay in touch
+Запуск в режиме разработки:
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Bash
+npm run start:dev
 
-## License
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+API эндпоинты
+Получить список амфибий с пагинацией
+
+http
+
+GET /amphibian?page=1&limit=10
+
+Пример ответа:
+
+JSON
+
+{
+  "data": [
+    {
+      "id": "87a2fe6d-7213-4232-adf8-2040bac3a977",
+      "name": "Аксолотль розовый",
+      "species": "Axolotl",
+      "description": "Милый аксолотль",
+      "price": "1200.00",
+      "createdAt": "2026-03-28T06:32:33.398Z",
+      "updatedAt": "2026-03-28T06:32:33.398Z",
+      "deletedAt": null
+    }
+  ],
+  "meta": {
+    "total": 1,
+    "page": 1,
+    "limit": 10,
+    "totalPages": 1
+  }
+}
+
+Получить амфибию по id
+
+http
+
+GET /amphibian/:id
+
+Создать амфибию
+
+http
+
+POST /amphibian
+
+Пример body:
+
+JSON
+
+{
+  "name": "Аксолотль розовый",
+  "species": "Axolotl",
+  "price": 1200,
+  "description": "Милый аксолотль"
+}
+
+Полностью обновить амфибию
+
+http
+
+PUT /amphibian/:id
+
+Частично обновить амфибию
+
+http
+
+PATCH /amphibian/:id
+
+Мягко удалить амфибию
+
+http
+
+DELETE /amphibian/:id
+
+Успешный ответ:
+
+http
+
+204 No Content
+
+Soft Delete
+
+Удаление реализовано через поле deletedAt.
+При удалении запись не удаляется физически из базы данных, а помечается как удалённая.
+Такие записи не возвращаются в обычных GET-запросах.
+Проверка базы данных
+
+Для просмотра базы данных можно использовать:
+
+    Adminer
+    pgAdmin
+
+Если используется Adminer через Docker Compose:
+
+txt
+
+http://localhost:8080
+
+Структура проекта
+
+txt
+
+src/
+  amphibian/
+    dto/
+    entities/
+    amphibian.controller.ts
+    amphibian.service.ts
+    amphibian.module.ts
+  app.module.ts
+  data-source.ts
+  main.ts
+
+Статусы ответов
+
+    200 OK — успешный GET / PUT / PATCH
+    201 Created — успешный POST
+    204 No Content — успешный DELETE
+    400 Bad Request — ошибка валидации
+    404 Not Found — ресурс не найден

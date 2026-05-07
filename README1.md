@@ -6,4 +6,4 @@
 
 ### 1. Сборка образа
 ```bash
-docker build -t days-to-new-year-server .
+docker build -t days-to-new-year-server .S
