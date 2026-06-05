@@ -1,12 +1,13 @@
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { Module } from '@nestjs/common';
-import { AmphibianItem } from './entities/amphibian-item.entity';
+import { MongooseModule } from '@nestjs/mongoose';
+import { Amphibian, AmphibianSchema } from './schemas/amphibian.schema';
 import { AmphibianService } from './amphibian.service';
 import { AmphibianController } from './amphibian.controller';
-import { User } from '../users/users.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AmphibianItem, User])],
+  imports: [
+    MongooseModule.forFeature([{ name: Amphibian.name, schema: AmphibianSchema }]),
+  ],
   controllers: [AmphibianController],
   providers: [AmphibianService],
   exports: [AmphibianService],

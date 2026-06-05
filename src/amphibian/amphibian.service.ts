@@ -1,28 +1,33 @@
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { AmphibianItem } from './entities/amphibian-item.entity';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+import { Amphibian, AmphibianDocument } from './schemas/amphibian.schema';
+import { CreateAmphibianDto } from './dto/create-amphibian.dto';
 import { UpdateAmphibianDto } from './dto/update-amphibian.dto';
 import { PaginationQueryDto } from './dto/pagination-query.dto';
-import { CreateAmphibianDto } from './dto/create-amphibian.dto';
+import { CacheService } from '../common/cache/cache.service';
 
 @Injectable()
 export class AmphibianService {
   constructor(
-    @InjectRepository(AmphibianItem)
-    private readonly amphibianRepository: Repository<AmphibianItem>,
+    @InjectModel(Amphibian.name) private amphibianModel: Model<AmphibianDocument>,
+    private readonly cacheService: CacheService,
   ) {}
 
-  async create(createAmphibianDto: CreateAmphibianDto, userId: string): Promise<AmphibianItem> {
-    const amphibian = this.amphibianRepository.create({
+  async create(createAmphibianDto: CreateAmphibianDto, userId: string): Promise<AmphibianDocument> {
+    const amphibian = new this.amphibianModel({
       ...createAmphibianDto,
-      owner: { id: userId }
+      ownerId: new Types.ObjectId(userId),
     });
-    return await this.amphibianRepository.save(amphibian);
+    
+    const result = await amphibian.save();
+    await this.cacheService.delByPattern('amphibian:list:*');
+    
+    return result;
   }
 
   async findAll(paginationQueryDto: PaginationQueryDto): Promise<{
-    data: AmphibianItem[];
+    data: AmphibianDocument[];
     meta: {
       total: number;
       page: number;
@@ -31,60 +36,114 @@ export class AmphibianService {
     };
   }> {
     const { page = 1, limit = 10 } = paginationQueryDto;
-    const skip = (page - 1) * limit;
+    const cacheKey = `amphibian:list:page:${page}:limit:${limit}`;
+    
+    const cached = await this.cacheService.get<{
+      data: AmphibianDocument[];
+      meta: { total: number; page: number; limit: number; totalPages: number };
+    }>(cacheKey);
+    
+    if (cached) {
+      return cached;
+    }
 
-    const [data, total] = await this.amphibianRepository.findAndCount({
-      skip,
-      take: limit,
-      relations: ['owner'],
-    });
+    const skip = (page - 1) * limit;
+    const filter = { deletedAt: null };
+    
+    const [data, total] = await Promise.all([
+      this.amphibianModel
+        .find(filter)
+        .skip(skip)
+        .limit(limit)
+        .populate('ownerId', 'email')
+        .exec(),
+      this.amphibianModel.countDocuments(filter).exec(),
+    ]);
 
     const totalPages = Math.ceil(total / limit);
-
-    return {
+    const result = {
       data,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages,
-      },
+      meta: { total, page, limit, totalPages },
     };
+
+    await this.cacheService.set(cacheKey, result, 300);
+    
+    return result;
   }
 
-  async findOne(id: string): Promise<AmphibianItem> {
-    const amphibian = await this.amphibianRepository.findOne({
-      where: { id },
-      relations: ['owner'],
-    });
+  async findOne(id: string): Promise<AmphibianDocument> {
+    const cacheKey = `amphibian:item:${id}`;
+    
+    const cached = await this.cacheService.get<AmphibianDocument>(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
+    const amphibian = await this.amphibianModel
+      .findOne({ _id: new Types.ObjectId(id), deletedAt: null })
+      .populate('ownerId', 'email')
+      .exec();
 
     if (!amphibian) {
       throw new NotFoundException('Amphibian not found');
     }
 
+    await this.cacheService.set(cacheKey, amphibian);
+    
     return amphibian;
   }
 
-  async update(id: string, updateAmphibianDto: UpdateAmphibianDto): Promise<AmphibianItem> {
-    const amphibian = await this.findOne(id);
-    const merged = this.amphibianRepository.merge(amphibian, updateAmphibianDto);
-    return await this.amphibianRepository.save(merged);
+  async update(id: string, updateAmphibianDto: UpdateAmphibianDto): Promise<AmphibianDocument> {
+    const amphibian = await this.amphibianModel
+      .findOneAndUpdate(
+        { _id: new Types.ObjectId(id), deletedAt: null },
+        { $set: updateAmphibianDto },
+        { new: true, runValidators: true }
+      )
+      .exec();
+
+    if (!amphibian) {
+      throw new NotFoundException('Amphibian not found');
+    }
+
+    await this.cacheService.del(`amphibian:item:${id}`);
+    await this.cacheService.delByPattern('amphibian:list:*');
+    
+    return amphibian;
+  }
+
+  async updateFully(id: string, createAmphibianDto: CreateAmphibianDto): Promise<AmphibianDocument> {
+    const amphibian = await this.amphibianModel
+      .findOneAndUpdate(
+        { _id: new Types.ObjectId(id), deletedAt: null },
+        { $set: createAmphibianDto },
+        { new: true, runValidators: true }
+      )
+      .exec();
+
+    if (!amphibian) {
+      throw new NotFoundException('Amphibian not found');
+    }
+
+    await this.cacheService.del(`amphibian:item:${id}`);
+    await this.cacheService.delByPattern('amphibian:list:*');
+    
+    return amphibian;
   }
 
   async remove(id: string): Promise<void> {
-    await this.findOne(id);
-    await this.amphibianRepository.softDelete(id);
-  }
+    const result = await this.amphibianModel
+      .updateOne(
+        { _id: new Types.ObjectId(id), deletedAt: null },
+        { $set: { deletedAt: new Date() } }
+      )
+      .exec();
 
-  async updateFully(id: string, createAmphibianDto: CreateAmphibianDto): Promise<AmphibianItem> {
-    const amphibian = await this.findOne(id);
-    
-    // Полное обновление всех полей
-    amphibian.name = createAmphibianDto.name;
-    amphibian.species = createAmphibianDto.species;
-    amphibian.price = createAmphibianDto.price;
-    amphibian.description = createAmphibianDto.description || null;
-    
-    return await this.amphibianRepository.save(amphibian);
+    if (result.matchedCount === 0) {
+      throw new NotFoundException('Amphibian not found');
+    }
+
+    await this.cacheService.del(`amphibian:item:${id}`);
+    await this.cacheService.delByPattern('amphibian:list:*');
   }
 }

@@ -10,13 +10,14 @@ import type { Request } from 'express';
 interface JwtPayload {
   sub: string;
   email: string;
+  jti?: string;
   iat?: number;
   exp?: number;
 }
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
     const token = request.cookies?.access_token;
 

@@ -1,15 +1,19 @@
-// Это контракт (интерфейс) для всех OAuth провайдеров
+// Ничего дополнительного не нужно, это чистый интерфейс
 export interface OAuthProfile {
-  id: string;           // Уникальный ID пользователя у провайдера
-  email: string | null; // Email пользователя
-  name?: string;        // Имя (опционально)
-  avatarUrl?: string;   // Аватар (опционально)
+  id: string;
+  email: string | null;
+  name?: string;
+  avatarUrl?: string;
+}
+
+export interface OAuthTokenResponse {
+  access_token: string;
+  refresh_token?: string;
+  expires_in?: number;
 }
 
 export interface OAuthStrategy {
-  // Возвращает ссылку для редиректа на провайдера
   getAuthUrl(state: string): string;
-  
-  // Получает code от провайдера и возвращает профиль пользователя
-  getUserFromCode(code: string): Promise<OAuthProfile>;
+  exchangeCodeForToken(code: string): Promise<OAuthTokenResponse>;
+  getUserInfo(accessToken: string): Promise<OAuthProfile>;
 }

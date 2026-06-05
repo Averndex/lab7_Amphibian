@@ -1,5 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { OAuthStrategy, OAuthProfile } from './oauth-strategy.interface';
+import { OAuthStrategy, OAuthProfile, OAuthTokenResponse } from './oauth-strategy.interface';
 
 @Injectable()
 export class YandexStrategy implements OAuthStrategy {
@@ -8,32 +8,28 @@ export class YandexStrategy implements OAuthStrategy {
   private readonly redirectUri: string;
 
   constructor() {
-    // Берем данные из переменных окружения
     this.clientId = process.env.YANDEX_CLIENT_ID!;
     this.clientSecret = process.env.YANDEX_CLIENT_SECRET!;
     this.redirectUri = process.env.YANDEX_CALLBACK_URL!;
 
-    // Проверяем, что все данные есть
     if (!this.clientId || !this.clientSecret || !this.redirectUri) {
       throw new Error('Yandex OAuth credentials not configured');
     }
   }
 
-  // Шаг 1: Формируем ссылку для редиректа на Яндекс
+  // Шаг 1: Формируем ссылку для редиректа
   getAuthUrl(state: string): string {
     const params = new URLSearchParams({
-      response_type: 'code',           // Запрашиваем авторизационный код
-      client_id: this.clientId,        // Наш ID приложения
-      redirect_uri: this.redirectUri,  // Куда Яндекс вернет пользователя
-      state,                           // Защита от CSRF
+      response_type: 'code',
+      client_id: this.clientId,
+      redirect_uri: this.redirectUri,
+      state,
     });
-
     return `https://oauth.yandex.ru/authorize?${params.toString()}`;
   }
 
-  // Шаг 2: Обрабатываем callback от Яндекса
-  async getUserFromCode(code: string): Promise<OAuthProfile> {
-    // 2A: Обмениваем code на access_token
+  // Шаг 2: Обмениваем code на access_token провайдера
+  async exchangeCodeForToken(code: string): Promise<OAuthTokenResponse> {
     const tokenResponse = await fetch('https://oauth.yandex.ru/token', {
       method: 'POST',
       headers: {
@@ -41,9 +37,9 @@ export class YandexStrategy implements OAuthStrategy {
       },
       body: new URLSearchParams({
         grant_type: 'authorization_code',
-        code: code,                     // Код от Яндекса
-        client_id: this.clientId,       // Наш ID
-        client_secret: this.clientSecret, // Наш секрет
+        code: code,
+        client_id: this.clientId,
+        client_secret: this.clientSecret,
         redirect_uri: this.redirectUri,
       }),
     });
@@ -58,10 +54,18 @@ export class YandexStrategy implements OAuthStrategy {
       throw new UnauthorizedException('No access token received');
     }
 
-    // 2B: Получаем данные пользователя через access_token
+    return {
+      access_token: tokenData.access_token,
+      refresh_token: tokenData.refresh_token,
+      expires_in: tokenData.expires_in,
+    };
+  }
+
+  // Шаг 3: Получаем данные пользователя по токену
+  async getUserInfo(accessToken: string): Promise<OAuthProfile> {
     const userResponse = await fetch('https://login.yandex.ru/info?format=json', {
       headers: {
-        Authorization: `OAuth ${tokenData.access_token}`,
+        Authorization: `OAuth ${accessToken}`,
       },
     });
 
@@ -71,7 +75,6 @@ export class YandexStrategy implements OAuthStrategy {
 
     const yandexUser = await userResponse.json();
 
-    // 2C: Приводим данные к единому формату
     return {
       id: String(yandexUser.id),
       email: yandexUser.default_email || yandexUser.email || null,
